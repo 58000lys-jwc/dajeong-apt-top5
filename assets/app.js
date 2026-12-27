@@ -6,7 +6,7 @@ const ST = window.STORES;
 const CX = Object.fromEntries(complexes.map(c => [c.no, c]));
 const KIND = { S: '매매', J: '전세', W: '월세' };
 const PERIOD = { d: '일간', w: '주간', m: '월간', r: '기간' };
-const S = { kind: 'S', period: 'm', sort: 'p', from: null, to: null, apt: null, area: null, radius: 500, cat: null, q: '' };
+const S = { size: 59, kind: 'S', period: 'm', sort: 'p', from: null, to: null, apt: null, area: null, radius: 500, cat: null, q: '' };
 
 /* ---------- 도구 ---------- */
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -19,6 +19,8 @@ const price = r => r[0] === 'W' ? `${won(r[5])} / ${n0(r[6])}만` : won(r[5]);
 const dot = d => d.replaceAll('-', '.');
 const ymd = s => s && s.length === 8 ? `${s.slice(0, 4)}.${s.slice(4, 6)}.${s.slice(6)}` : '-';
 const addDays = (d, n) => { const t = new Date(d + 'T00:00:00Z'); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
+const fits = r => !S.size || Math.floor(r[3]) === S.size; // 59.00~59.99㎡ → 59㎡형
+const sizeName = () => S.size ? `${S.size}㎡ ` : '';
 const pyeong = a => Math.round(a / 3.3058);
 const dist = (a, b, c, d) => {
   const R = Math.PI / 180, x = (d - b) * R * Math.cos((a + c) / 2 * R), y = (c - a) * R;
@@ -31,12 +33,12 @@ const cmp = (a, b) => S.kind === 'W' ? b[6] - a[6] || b[5] - a[5] : b[5] - a[5];
 /* ---------- 기간·순위 ---------- */
 function range() {
   if (S.period === 'r' && S.from) return [S.from, S.to];
-  const last = DEALS.find(r => r[0] === S.kind)?.[2] ?? MAX_DATE; // 가장 최근 거래일 기준
+  const last = DEALS.find(r => r[0] === S.kind && fits(r))?.[2] ?? MAX_DATE; // 가장 최근 거래일 기준
   return [S.period === 'd' ? last : addDays(last, S.period === 'w' ? -6 : -29), last];
 }
 function ranking() {
   const [a, b] = range(), by = new Map();
-  for (const r of DEALS) if (r[0] === S.kind && r[2] >= a && r[2] <= b) (by.get(r[1]) ?? by.set(r[1], []).get(r[1])).push(r);
+  for (const r of DEALS) if (r[0] === S.kind && fits(r) && r[2] >= a && r[2] <= b) (by.get(r[1]) ?? by.set(r[1], []).get(r[1])).push(r);
   return [...by].map(([no, rs]) => ({ no, n: rs.length, best: [...rs].sort(cmp)[0] }))
     .sort((x, y) => S.sort === 'n' ? y.n - x.n || cmp(x.best, y.best) : cmp(x.best, y.best) || y.n - x.n);
 }
@@ -47,18 +49,19 @@ function renderTop(keep) {
   const all = ranking(), [a, b] = range();
   top5 = all.slice(0, 5);
   if (!keep || !top5.some(t => t.no === S.apt)) { S.apt = top5[0]?.no ?? S.apt ?? 1; S.area = null; }
-  $('#topTitle').textContent = `다정동 아파트 ${KIND[S.kind]} 실거래가 TOP5`;
+  $('#topTitle').textContent = `다정동 아파트 ${sizeName()}${KIND[S.kind]} 실거래가 TOP5`;
   $('#range').textContent = `${PERIOD[S.period]} ${dot(a)}${a === b ? '' : ' ~ ' + dot(b)}, 총 ${n0(all.reduce((s, x) => s + x.n, 0))}건`;
   $('#list').innerHTML = top5.map((t, i) => {
     const c = CX[t.no], r = t.best;
     return `<li><button data-no="${t.no}" aria-pressed="${t.no === S.apt}"><span class="rk">${i + 1}</span>
-      <span><b>${c.name}</b><small>${esc(c.brand)}<br>전용 ${r[3].toFixed(1)}㎡ (${pyeong(r[3])}평) ${r[4]}층, ${dot(r[2])}</small></span>
+      <span><b>${c.name}</b><small>${esc(c.brand)}<br>전용 ${r[3].toFixed(2)}㎡ (${pyeong(r[3])}평) ${r[4]}층, ${dot(r[2])}</small></span>
       <span class="pr"><b>${price(r)}</b><small>거래 ${t.n}건</small></span></button></li>`;
-  }).join('') || `<li class="empty">이 기간에 신고된 ${KIND[S.kind]} 거래가 없습니다.<br>기간을 넓혀 보세요.</li>`;
+  }).join('') || `<li class="empty">이 기간에 신고된 ${sizeName()}${KIND[S.kind]} 거래가 없습니다.<br>기간을 넓혀 보세요.</li>`;
   $('#listNote').textContent = (S.sort === 'p'
     ? `단지별 최고 ${S.kind === 'W' ? '월세' : '금액'} 거래 1건씩 비교한 순위입니다.` : '거래 건수가 많은 단지 순위이며, 금액은 기간 내 최고가입니다.')
-    + (S.period !== 'r' ? ' 가장 최근 거래일을 기준으로 합니다.' : '');
-  for (const k of ['kind', 'period', 'sort']) for (const el of $('#' + k).children) el.setAttribute('aria-pressed', el.dataset.v === S[k]);
+    + (S.period !== 'r' ? ' 가장 최근 거래일을 기준으로 합니다.' : '')
+    + (top5.length && top5.length < 5 ? ` 이 기간에 거래된 단지가 ${top5.length}곳뿐입니다. 기간을 넓히면 더 나옵니다.` : '');
+  for (const k of ['size', 'kind', 'period', 'sort']) for (const el of $('#' + k).children) el.setAttribute('aria-pressed', el.dataset.v === String(S[k]));
   renderApt();
 }
 function renderApt() { renderMap(); renderDetail(); renderInfra(); renderBiz(); }
@@ -158,15 +161,16 @@ function pick(no) {
 /* ---------- 단지 상세 ---------- */
 const kv = o => `<dl class="kv">${o.filter(x => x[1]).map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>`;
 function renderDetail() {
-  const c = CX[S.apt], mine = DEALS.filter(r => r[1] === c.no && r[0] === S.kind);
-  const lastOf = k => DEALS.find(r => r[1] === c.no && r[0] === k);
+  const c = CX[S.apt], mine = DEALS.filter(r => r[1] === c.no && r[0] === S.kind && fits(r));
+  const lastOf = k => DEALS.find(r => r[1] === c.no && r[0] === k && fits(r));
   const groups = new Map();
-  for (const r of mine) { const k = Math.round(r[3]); (groups.get(k) ?? groups.set(k, []).get(k)).push(r); }
+  for (const r of mine) { const k = Math.floor(r[3]); (groups.get(k) ?? groups.set(k, []).get(k)).push(r); }
   const areas = [...groups].sort((a, b) => a[0] - b[0]);
   if (!groups.has(S.area)) S.area = [...groups].sort((a, b) => b[1].length - a[1].length)[0]?.[0] ?? null;
   const val = r => S.kind === 'W' ? r[6] : r[5];
-  const f = c.fee;
-  const recent = k => { const r = lastOf(k); return `<div><span>최근 ${KIND[k]}</span><b>${r ? price(r) : '거래 없음'}</b><span>${r ? `${r[3].toFixed(0)}㎡, ${dot(r[2])}` : '최근 24개월'}</span></div>`; };
+  const f = c.fee, bandName = { 59: '60㎡ 이하', 84: '60㎡ ~ 85㎡ 이하' }[S.size];
+  const feeRows = f.rows.filter(r => !bandName || r[0] === bandName);
+  const recent = k => { const r = lastOf(k); return `<div><span>최근 ${sizeName()}${KIND[k]}</span><b>${r ? price(r) : '거래 없음'}</b><span>${r ? `${r[3].toFixed(2)}㎡, ${dot(r[2])}` : '최근 24개월'}</span></div>`; };
   $('#detail').innerHTML = `<div class="card">
   <div class="dhead"><div><h2>${c.name} ${esc(c.brand)}</h2><p>${c.addr} (${c.jibun})</p></div></div>
   <div class="stats">${recent('S')}${recent('J')}${recent('W')}
@@ -177,20 +181,30 @@ function renderDetail() {
       ['층수', `지상 최고 ${c.maxF}층, 지하 ${c.ug}층`], ['주차대수', `지하·옥내 ${n0(c.parkIn)}대, 지상 ${n0(c.parkOut)}대`], ['난방', c.heat], ['시공사', c.con], ['시행사', c.dev],
       ['분양 형태', c.sale], ['용적률 / 건폐율', `${c.far}% / ${c.bcr}%`], ['대지면적', n0(c.plat) + '㎡'], ['연면적', n0(c.tot) + '㎡'], ['관리 방식', c.mng], ['관리사무소', c.tel]])}</div>
     <div><h3>관리비 (${f.ym})</h3>
-      ${f.rows.length ? `<table><thead><tr><th>전용면적</th><th>세대수</th><th>월 관리비(추정)</th></tr></thead><tbody>${f.rows.map(r => `<tr><td>${r[0]}</td><td>${n0(r[1])}</td><td>${n0(r[2])}원</td></tr>`).join('')}</tbody></table>` : ''}
+      ${feeRows.length ? `<table><thead><tr><th>전용면적</th><th>세대수</th><th>월 관리비(추정)</th></tr></thead><tbody>${feeRows.map(r => `<tr><td>${r[0]}</td><td>${n0(r[1])}</td><td>${n0(r[2])}원</td></tr>`).join('')}</tbody></table>` : ''}
       ${kv([['㎡당 공용관리비', n0(f.common) + '원'], ['㎡당 개별사용료', n0(f.indiv) + '원'], ['㎡당 장기수선충당금', f.reserve ? n0(f.reserve) + '원' : ''], ['㎡당 합계', n0(f.total) + '원']])}
       <p class="note">K-apt 공개값을 면적 구간의 상한으로 환산한 금액이라 실제 고지액과 다를 수 있습니다.</p>
       <h3 style="margin-top:20px">커뮤니티·부대시설</h3><ul class="chips">${c.community.map(x => `<li>${x}</li>`).join('')}</ul>
       <p class="note" style="margin-top:8px">건축물대장 등재 시설 기준이며 운영 여부는 관리사무소에 확인하세요.</p></div>
-    <div class="wide"><div class="row"><h3>${KIND[S.kind]} 실거래 추이 (최근 24개월${S.kind === 'W' ? ', 월세 금액' : S.kind === 'J' ? ', 보증금' : ''})</h3>
-      ${areas.length ? `<label>전용면적 <select id="area">${areas.map(([k, v]) => `<option value="${k}"${k === S.area ? ' selected' : ''}>${k}㎡ (${pyeong(k)}평), ${v.length}건</option>`).join('')}</select></label>` : ''}</div>
-      ${areas.length ? chart(groups.get(S.area), val) : `<p class="empty">최근 24개월 ${KIND[S.kind]} 거래가 없습니다.</p>`}</div>
-    ${areas.length ? `<div><h3>면적별 ${KIND[S.kind]} 시세 (24개월)</h3><div class="scroll"><table><thead><tr><th>전용</th><th>건수</th><th>평균</th><th>최고</th></tr></thead><tbody>
-      ${areas.map(([k, v]) => { const m = v.reduce((s, r) => s + val(r), 0) / v.length, x = Math.max(...v.map(val)); return `<tr><td>${k}㎡ (${pyeong(k)}평)</td><td>${v.length}</td><td>${won(m)}</td><td>${won(x)}</td></tr>`; }).join('')}</tbody></table></div></div>
-    <div><h3>최근 ${KIND[S.kind]} 거래</h3><div class="scroll"><table><thead><tr><th>계약일</th><th>전용</th><th>층</th><th>금액</th></tr></thead><tbody>
-      ${mine.slice(0, 10).map(r => `<tr><td>${dot(r[2])}</td><td>${r[3].toFixed(1)}㎡</td><td>${r[4]}</td><td>${price(r)}</td></tr>`).join('')}</tbody></table></div></div>` : ''}
+    <div class="wide"><div class="row"><h3>${sizeName()}${KIND[S.kind]} 실거래 추이 (최근 24개월${S.kind === 'W' ? ', 월세 금액' : S.kind === 'J' ? ', 보증금' : ''})</h3>
+      ${areas.length && !S.size ? `<label>전용면적 <select id="area">${areas.map(([k, v]) => `<option value="${k}"${k === S.area ? ' selected' : ''}>${k}㎡ (${pyeong(k)}평), ${v.length}건</option>`).join('')}</select></label>` : ''}</div>
+      ${areas.length ? chart(groups.get(S.area), val) : `<p class="empty">${c.name}는 최근 24개월 ${sizeName()}${KIND[S.kind]} 거래가 없습니다.</p>`}</div>
+    ${S.size ? compare(c) : ''}
+    ${areas.length ? `${S.size ? '' : `<div><h3>면적별 ${KIND[S.kind]} 시세 (24개월)</h3><div class="scroll"><table><thead><tr><th>전용</th><th>건수</th><th>평균</th><th>최고</th></tr></thead><tbody>
+      ${areas.map(([k, v]) => { const m = v.reduce((s, r) => s + val(r), 0) / v.length, x = Math.max(...v.map(val)); return `<tr><td>${k}㎡ (${pyeong(k)}평)</td><td>${v.length}</td><td>${won(m)}</td><td>${won(x)}</td></tr>`; }).join('')}</tbody></table></div></div>`}
+    <div><h3>최근 ${sizeName()}${KIND[S.kind]} 거래</h3><div class="scroll"><table><thead><tr><th>계약일</th><th>전용</th><th>층</th><th>금액</th></tr></thead><tbody>
+      ${mine.slice(0, 10).map(r => `<tr><td>${dot(r[2])}</td><td>${r[3].toFixed(2)}㎡</td><td>${r[4]}</td><td>${price(r)}</td></tr>`).join('')}</tbody></table></div></div>` : ''}
   </div></div>`;
   $('#area')?.addEventListener('change', e => { S.area = +e.target.value; renderDetail(); $('#area').focus(); });
+}
+
+function compare(c) { // 같은 면적의 단지별 시세
+  const since = addDays(MAX_DATE, -365), val = r => S.kind === 'W' ? r[6] : r[5];
+  const rows = complexes.map(x => ({ x, rs: DEALS.filter(r => r[1] === x.no && r[0] === S.kind && fits(r) && r[2] >= since) })).filter(o => o.rs.length)
+    .map(o => ({ ...o, avg: o.rs.reduce((s, r) => s + val(r), 0) / o.rs.length })).sort((a, b) => b.avg - a.avg);
+  return `<div><h3>단지별 ${sizeName()}${KIND[S.kind]} 비교 (최근 1년)</h3><div class="scroll cmp"><table><thead><tr><th>단지</th><th>건수</th><th>평균</th><th>최고</th><th>최저</th></tr></thead><tbody>
+    ${rows.map(({ x, rs, avg }) => `<tr${x.no === c.no ? ' class="me"' : ''}><td>${x.no}단지 ${esc(x.brand)}</td><td>${rs.length}</td><td>${won(avg)}</td><td>${won(Math.max(...rs.map(val)))}</td><td>${won(Math.min(...rs.map(val)))}</td></tr>`).join('')}</tbody></table></div>
+    ${S.kind === 'W' ? '<p class="note">월세 금액만 비교한 값이며 보증금 차이는 반영하지 않았습니다.</p>' : ''}</div>`;
 }
 
 function chart(rs, val) {
@@ -209,7 +223,7 @@ function chart(rs, val) {
   return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="월평균 금액 추이">${g}
     ${rs.map(q => `<circle cx="${x(q[2]).toFixed(1)}" cy="${y(val(q)).toFixed(1)}" r="4" fill="#008a17" fill-opacity=".3"/>`).join('')}
     <polyline points="${line.join(' ')}" fill="none" stroke="#008a17" stroke-width="2" stroke-linejoin="round"/>
-    ${rs.map(q => `<circle cx="${x(q[2]).toFixed(1)}" cy="${y(val(q)).toFixed(1)}" r="11" fill="transparent" data-tip="${dot(q[2])}\n${price(q)}\n전용 ${q[3].toFixed(1)}㎡ ${q[4]}층"/>`).join('')}</svg>
+    ${rs.map(q => `<circle cx="${x(q[2]).toFixed(1)}" cy="${y(val(q)).toFixed(1)}" r="11" fill="transparent" data-tip="${dot(q[2])}\n${price(q)}\n전용 ${q[3].toFixed(2)}㎡ ${q[4]}층"/>`).join('')}</svg>
     <p class="note">점은 개별 거래, 선은 월평균입니다.</p>`;
 }
 
@@ -272,7 +286,7 @@ function renderStores() {
 let calMonth = MAX_DATE.slice(0, 7), pickFrom = null;
 function renderCal() {
   const [y, m] = calMonth.split('-').map(Number), first = new Date(Date.UTC(y, m - 1, 1)).getUTCDay(), len = new Date(Date.UTC(y, m, 0)).getUTCDate();
-  const has = new Set(DEALS.filter(r => r[0] === S.kind && r[2].startsWith(calMonth)).map(r => r[2]));
+  const has = new Set(DEALS.filter(r => r[0] === S.kind && fits(r) && r[2].startsWith(calMonth)).map(r => r[2]));
   const [a, b] = pickFrom ? [pickFrom, pickFrom] : [S.from, S.to];
   let h = '';
   for (let d = 1; d <= len; d++) {
@@ -302,7 +316,7 @@ $('.bar').addEventListener('click', e => {
     if (!$('#cal').hidden) return closeCal();
     calMonth = (S.to ?? MAX_DATE).slice(0, 7); $('#cal').hidden = false; return renderCal();
   }
-  closeCal(); S[id] = v; renderTop();
+  closeCal(); S[id] = id === 'size' ? +v : v; renderTop();
 });
 document.addEventListener('click', e => { if (!e.target.closest('#cal')) closeCal(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeCal(); });
@@ -322,7 +336,7 @@ addEventListener('afterprint', () => { printing = false; renderStores(); });
 $('#print').addEventListener('click', () => print());
 $('#pdf').addEventListener('click', () => {
   const old = document.title, t = $('#toast');
-  document.title = `다정동아파트TOP5_${KIND[S.kind]}_${CX[S.apt].name}_${MAX_DATE}`; // PDF 파일 이름
+  document.title = `다정동아파트TOP5_${S.size ? S.size + '㎡_' : ''}${KIND[S.kind]}_${CX[S.apt].name}_${MAX_DATE}`; // PDF 파일 이름
   t.textContent = "인쇄 창의 '대상'에서 'PDF로 저장'을 선택하세요."; t.hidden = false;
   setTimeout(() => { print(); document.title = old; t.hidden = true; }, 1200);
 });
