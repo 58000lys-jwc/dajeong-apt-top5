@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>세종시 다정동 아파트 TOP5 실거래가 | 세종국제부동산</title>
+<meta name="description" content="세종시 다정동 가온마을 아파트 매매·전세·월세 실거래가 TOP5와 단지정보, 생활인프라, 상권 정보. 세종국제부동산 010-5158-5800">
+<meta property="og:title" content="세종시 다정동 아파트 TOP5 실거래가">
+<meta property="og:description" content="국토교통부 실거래가로 보는 다정동 가온마을 아파트. 세종국제부동산 010-5158-5800">
+<meta property="og:type" content="website">
+<link rel="icon" href="assets/img/logo.svg">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard-dynamic-subset.min.css">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+<link rel="stylesheet" href="assets/style.css">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"RealEstateAgent","name":"세종국제부동산","alternateName":"세종국제공인중개사사무소","telephone":"+82-10-5158-5800","address":{"@type":"PostalAddress","streetAddress":"한누리대로 169, 세종행복타워 107호 (나성동)","addressLocality":"세종특별자치시","addressCountry":"KR"},"geo":{"@type":"GeoCoordinates","latitude":36.48023,"longitude":127.26181},"areaServed":"세종특별자치시 다정동","sameAs":["https://place.map.kakao.com/655634787"]}
+</script>
+</head>
+<body>
+<header class="top">
+  <div>
+    <h1>세종시 다정동 아파트 TOP5</h1>
+    <p id="asof"></p>
+  </div>
+  <a class="ad" href="tel:010-5158-5800"><img src="assets/img/logo.svg" alt=""><span>세종국제부동산 <b>010-5158-5800</b></span></a>
+</header>
+
+<div class="bar">
+  <div class="seg" id="kind" role="group" aria-label="거래 종류">
+    <button data-v="S">매매</button><button data-v="J">전세</button><button data-v="W">월세</button>
+  </div>
+  <div class="seg" id="period" role="group" aria-label="조회 기간">
+    <button data-v="d">일간</button><button data-v="w">주간</button><button data-v="m">월간</button><button data-v="r" aria-haspopup="dialog">기간</button>
+  </div>
+  <div class="seg" id="sort" role="group" aria-label="순위 기준">
+    <button data-v="p">최고가순</button><button data-v="n">거래량순</button>
+  </div>
+  <div class="acts"><button id="print">인쇄</button><button id="pdf">PDF 저장</button></div>
+  <div id="cal" class="cal" role="dialog" aria-label="기간 선택" hidden></div>
+</div>
+
+<main>
+  <section class="two">
+    <div class="card" id="top5">
+      <h2 id="topTitle"></h2><p class="sub" id="range"></p>
+      <ol id="list"></ol>
+      <p class="note" id="listNote"></p>
+    </div>
+    <div class="card mapcard"><div id="map" aria-label="아파트 위치 지도"></div><div class="maplinks" id="maplinks"></div></div>
+  </section>
+
+  <section id="detail"></section>
+  <section id="infra"></section>
+  <section id="biz"></section>
+</main>
+
+<footer class="office">
+  <div class="who">
+    <img class="ceo" src="assets/img/ceo.webp" alt="대표 이영숙">
+    <div>
+      <h2><img src="assets/img/logo.svg" alt="">세종국제부동산</h2>
+      <p>대표 <b>이영숙</b></p>
+      <a class="tel" href="tel:010-5158-5800">010-5158-5800</a>
+      <p>세종시 한누리대로 169<br>(나성동, 세종행복타워 107호)</p>
+      <p class="near">BRT 한솔동 정류장 바로 앞</p>
+      <div class="links">
+        <a class="naver" target="_blank" rel="noopener" href="https://map.naver.com/p/search/%EC%84%B8%EC%A2%85%EA%B5%AD%EC%A0%9C%EA%B3%B5%EC%9D%B8%EC%A4%91%EA%B0%9C%EC%82%AC%EC%82%AC%EB%AC%B4%EC%86%8C">네이버 플레이스</a>
+        <a class="kakao" target="_blank" rel="noopener" href="https://place.map.kakao.com/655634787">카카오맵</a>
+        <a target="_blank" rel="noopener" href="https://map.kakao.com/link/to/655634787">길찾기</a>
+      </div>
+    </div>
+  </div>
+  <figure class="sketch"><img src="assets/img/sketch-map.svg" alt="약도: 한누리대로 세종행복타워 1층, BRT 한솔동 정류장 옆"></figure>
+  <div class="photos">
+    <img src="assets/img/office-front.webp" alt="세종국제부동산 정면"><img src="assets/img/office-evening.webp" alt="세종행복타워 모퉁이의 사무소"><img src="assets/img/office-inside.webp" alt="사무소 내부 상담 공간">
+  </div>
+  <p class="src">자료: 국토교통부 실거래가 공개시스템·건축물대장(공공데이터포털), 소상공인시장진흥공단 상가정보, K-apt 관리비(apt.koreacharts.com 경유), © OpenStreetMap 기여자. 실거래가는 계약 후 30일 안에 신고되므로 최근 거래는 늦게 반영될 수 있습니다. 거리는 단지 중심에서 잰 직선거리입니다. 참고용 자료이며 계약 전 반드시 확인하세요.</p>
+</footer>
+<div id="tip" hidden></div><div id="toast" role="status" hidden></div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<script src="data/deals.js"></script><script src="data/info.js"></script><script src="data/stores.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>
