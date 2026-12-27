@@ -18,3 +18,6 @@
 | `data/deals.js` | 최근 24개월 실거래 (해제 거래 제외) | 국토교통부 실거래가 API | 자동 |
 | `data/info.js` | 단지 정보, 시설 위치 | 건축물대장 API, K-apt 관리비(apt.koreacharts.com 경유), OpenStreetMap | 2026-12-27 고정 |
 | `data/stores.js` | 단지 반경 1km 점포 | 소상공인시장진흥공단 상가정보 2026-09 | 고정 |
+
+## 네이버 지도
+`assets/config.js`에 네이버 클라우드 Maps의 Client ID를 넣으면 네이버 지도로 표시됩니다. 비어 있거나 인증에 실패하면 OpenStreetMap으로 표시됩니다. `index.html`을 더블클릭해 연 경우에도 OpenStreetMap이 나옵니다.

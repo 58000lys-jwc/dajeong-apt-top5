@@ -64,39 +64,90 @@ function renderTop(keep) {
 function renderApt() { renderMap(); renderDetail(); renderInfra(); renderBiz(); }
 
 /* ---------- 지도 ---------- */
-let map, layer;
+let view = null; // { draw(c), fit() } 형태의 지도 (네이버 또는 OpenStreetMap)
+const pinHtml = (i, on) => `<span class="pin${on ? ' on' : ''}">${i + 1}</span>`;
+
 function initMap() {
-  if (!window.L) { $('#map').innerHTML = '<p class="empty">인터넷에 연결되면 지도가 표시됩니다.</p>'; return; }
-  map = L.map('map', { scrollWheelZoom: false, zoomSnap: .5 }).setView([36.4945, 127.2482], 15);
-  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-    maxZoom: 19, referrerPolicy: 'strict-origin-when-cross-origin', attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
-  }).addTo(map);
-  layer = L.layerGroup().addTo(map);
+  const id = window.NAVER_MAP_CLIENT_ID, el = $('#map');
+  const use = make => { el.innerHTML = ''; el.removeAttribute('style'); view = make(el); view?.draw(CX[S.apt]); };
+  let failed = false;
+  const fallback = () => { if (failed) return; failed = true; console.warn('네이버 지도를 쓸 수 없어 기본 지도로 표시합니다. Client ID와 Web 서비스 URL을 확인하세요.'); use(osmMap); };
+  if (id && location.protocol.startsWith('http')) { // 네이버 지도는 등록한 웹 주소에서만 동작
+    window.navermap_authFailure = fallback;
+    window.onNaverMap = () => { if (!window.naver?.maps) fallback(); else if (!failed) use(naverMap); };
+    const sc = document.createElement('script');
+    sc.src = `https://oapi.map.naver.com/openapi/v3/maps.js?ncpKeyId=${encodeURIComponent(id)}&callback=onNaverMap`;
+    sc.onerror = fallback;
+    document.head.append(sc);
+  } else use(osmMap);
   const fit = print => { // 인쇄용 크기로 바꾼 뒤 선택 단지를 다시 가운데로
-    Object.assign($('#map').style, print ? { width: '348px', height: '440px', flex: 'none', minHeight: '0' } : { width: '', height: '', flex: '', minHeight: '' });
-    map.invalidateSize({ animate: false }); map.setView([CX[S.apt].lat, CX[S.apt].lon], 16, { animate: false });
+    Object.assign(el.style, print ? { width: '348px', height: '440px', flex: 'none', minHeight: '0' } : { width: '', height: '', flex: '', minHeight: '' });
+    view?.fit(CX[S.apt]);
   };
   addEventListener('beforeprint', () => fit(true));
   addEventListener('afterprint', () => fit(false));
 }
+
+function naverMap(el) {
+  const N = naver.maps, at = (a, o) => new N.LatLng(a, o);
+  const box = document.createElement('div'); // 네이버가 크기를 직접 지정하므로 안쪽 요소에 그림
+  box.style.cssText = 'position:absolute;inset:0';
+  el.style.position = 'relative'; el.append(box);
+  const map = new N.Map(box, { center: at(36.4945, 127.2482), zoom: 16, scrollWheel: false, zoomControl: true, zoomControlOptions: { position: N.Position.TOP_LEFT, style: N.ZoomControlStyle.SMALL } });
+  const fit = c => { map.setSize(new N.Size(el.clientWidth, el.clientHeight)); map.setCenter(at(c.lat, c.lon)); };
+  new ResizeObserver(() => fit(CX[S.apt])).observe(el);
+  let items = [];
+  return {
+    fit,
+    draw(c) {
+      for (const x of items) x.setMap(null);
+      items = [];
+      const add = (x, no) => { N.Event.addListener(x, 'click', () => pick(no)); items.push(x); };
+      for (const x of complexes) {
+        const on = x.no === c.no;
+        add(new N.Polygon({ map, paths: [x.poly.map(p => at(...p))], clickable: true, strokeColor: '#0f7a43', strokeWeight: on ? 3 : 1, fillColor: '#0f7a43', fillOpacity: on ? .3 : .08 }), x.no);
+      }
+      top5.forEach((t, i) => {
+        const x = CX[t.no], on = t.no === c.no;
+        add(new N.Marker({ map, position: at(x.lat, x.lon), title: `${i + 1}위 ${x.name}`, zIndex: on ? 1000 : 10, icon: { content: pinHtml(i, on), anchor: new N.Point(14, 14) } }), t.no);
+      });
+      map.setZoom(16); map.setCenter(at(c.lat, c.lon));
+    },
+  };
+}
+
+function osmMap(el) {
+  if (!window.L) { el.innerHTML = '<p class="empty">인터넷에 연결되면 지도가 표시됩니다.</p>'; return null; }
+  const map = L.map(el, { scrollWheelZoom: false, zoomSnap: .5 }).setView([36.4945, 127.2482], 15);
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom: 19, referrerPolicy: 'strict-origin-when-cross-origin', attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+  }).addTo(map);
+  const layer = L.layerGroup().addTo(map);
+  const center = c => map.setView([c.lat, c.lon], 16, { animate: false });
+  return {
+    fit(c) { map.invalidateSize({ animate: false }); center(c); },
+    draw(c) {
+      layer.clearLayers();
+      for (const x of complexes) {
+        const on = x.no === c.no;
+        L.polygon(x.poly, { color: '#0f7a43', weight: on ? 3 : 1, fillOpacity: on ? .3 : .08 }).addTo(layer)
+          .bindTooltip(`${x.name} ${esc(x.brand)}`).on('click', () => pick(x.no));
+      }
+      top5.forEach((t, i) => {
+        const x = CX[t.no], on = t.no === c.no;
+        L.marker([x.lat, x.lon], { icon: L.divIcon({ className: '', iconSize: [28, 28], html: pinHtml(i, on) }), zIndexOffset: on ? 1000 : 0, title: `${i + 1}위 ${x.name}` })
+          .addTo(layer).on('click', () => pick(t.no));
+      });
+      center(c);
+    },
+  };
+}
+
 function renderMap() {
   const c = CX[S.apt], q = encodeURIComponent(`세종시 다정동 ${c.name}`);
   $('#maplinks').innerHTML = `<b>${c.name} ${esc(c.brand)}</b>
-    <a target="_blank" rel="noopener" href="https://map.naver.com/p/search/${q}">네이버지도</a>
-    <a target="_blank" rel="noopener" href="https://map.kakao.com/?q=${q}">카카오맵</a>`;
-  if (!map) return;
-  layer.clearLayers();
-  for (const x of complexes) {
-    const on = x.no === c.no;
-    L.polygon(x.poly, { color: '#0f7a43', weight: on ? 3 : 1, fillOpacity: on ? .3 : .08 }).addTo(layer)
-      .bindTooltip(`${x.name} ${esc(x.brand)}`).on('click', () => pick(x.no));
-  }
-  top5.forEach((t, i) => {
-    const x = CX[t.no], on = t.no === c.no;
-    L.marker([x.lat, x.lon], { icon: L.divIcon({ className: '', iconSize: [28, 28], html: `<span class="pin${on ? ' on' : ''}">${i + 1}</span>` }), zIndexOffset: on ? 1000 : 0, title: `${i + 1}위 ${x.name}` })
-      .addTo(layer).on('click', () => pick(t.no));
-  });
-  map.setView([c.lat, c.lon], 16, { animate: false });
+    <a target="_blank" rel="noopener" href="https://map.naver.com/p/search/${q}">네이버 지도에서 보기</a>`;
+  view?.draw(c);
 }
 function pick(no) {
   S.apt = no; S.area = null; S.cat = null;
@@ -277,5 +328,5 @@ $('#pdf').addEventListener('click', () => {
 });
 
 $('#asof').textContent = `국토교통부 실거래가, ${dot(updated)} 갱신`;
-initMap();
 renderTop();
+initMap();
